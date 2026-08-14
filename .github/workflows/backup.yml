@@ -1,0 +1,26 @@
+name: Daily Backup
+
+on:
+  schedule:
+    - cron: '0 2 * * *'  # Cada día a las 2am UTC
+  workflow_dispatch:  # También manual si lo necesitas
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Setup SSH
+      run: |
+        mkdir -p ~/.ssh
+        echo "${{ secrets.DEPLOY_KEY }}" > ~/.ssh/id_rsa
+        chmod 600 ~/.ssh/id_rsa
+        ssh-keyscan -H 10.2.101.62 >> ~/.ssh/known_hosts
+    
+    - name: Execute backup on server
+      run: ssh soporte@10.2.101.62 "cd /home/soporte/zfb-plataforma-v2 && bash scripts/backup.sh"
+    
+    - name: Backup Status
+      run: echo "✅ Backup completado a las $(date)"
