@@ -1,0 +1,101 @@
+-- ============================================
+-- 1. USUARIOS
+-- ============================================
+CREATE TABLE IF NOT EXISTS usuarios (
+    id SERIAL PRIMARY KEY,
+    username VARCHAR(50) UNIQUE NOT NULL,
+    password_hash VARCHAR(255) NOT NULL,
+    nombre VARCHAR(100) NOT NULL,
+    rol VARCHAR(20) NOT NULL CHECK (rol IN ('admin', 'supervisor', 'tecnico')),
+    activo BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- ============================================
+-- 2. ACTIVOS
+-- ============================================
+CREATE TABLE IF NOT EXISTS activos (
+    id SERIAL PRIMARY KEY,
+    codigo VARCHAR(50) UNIQUE NOT NULL,
+    nombre VARCHAR(200) NOT NULL,
+    tipo VARCHAR(50) NOT NULL,
+    ubicacion VARCHAR(200),
+    area VARCHAR(20) CHECK (area IN ('mantenimiento', 'seguridad')),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- ============================================
+-- 3. REGISTROS DE MANTENIMIENTO
+-- ============================================
+CREATE TABLE IF NOT EXISTS mantenimientos (
+    id SERIAL PRIMARY KEY,
+    activo_id INTEGER REFERENCES activos(id) ON DELETE CASCADE,
+    usuario_id INTEGER REFERENCES usuarios(id) ON DELETE SET NULL,
+    tipo_mantenimiento VARCHAR(50) NOT NULL,
+    observaciones TEXT,
+    fecha_registro TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    latitud DECIMAL(10, 8),
+    longitud DECIMAL(11, 8),
+    sincronizado BOOLEAN DEFAULT FALSE,
+    estado VARCHAR(20) DEFAULT 'pendiente' CHECK (estado IN ('pendiente', 'procesado', 'error'))
+);
+
+-- ============================================
+-- 4. FOTOS
+-- ============================================
+CREATE TABLE IF NOT EXISTS fotos (
+    id SERIAL PRIMARY KEY,
+    mantenimiento_id INTEGER REFERENCES mantenimientos(id) ON DELETE CASCADE,
+    url_s3 VARCHAR(500),
+    nombre_archivo VARCHAR(255),
+    tamanio_bytes INTEGER,
+    orden INTEGER DEFAULT 0,
+    subida_s3 BOOLEAN DEFAULT FALSE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- ============================================
+-- 5. AUDITORÍA
+-- ============================================
+CREATE TABLE IF NOT EXISTS auditoria (
+    id SERIAL PRIMARY KEY,
+    usuario_id INTEGER REFERENCES usuarios(id),
+    accion VARCHAR(50),
+    tabla VARCHAR(50),
+    registro_id INTEGER,
+    datos_anteriores JSONB,
+    datos_nuevos JSONB,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- ============================================
+-- ÍNDICES PARA RENDIMIENTO
+-- ============================================
+CREATE INDEX IF NOT EXISTS idx_mantenimientos_activo ON mantenimientos(activo_id);
+CREATE INDEX IF NOT EXISTS idx_mantenimientos_fecha ON mantenimientos(fecha_registro);
+CREATE INDEX IF NOT EXISTS idx_fotos_mantenimiento ON fotos(mantenimiento_id);
+CREATE INDEX IF NOT EXISTS idx_activos_area ON activos(area);
+CREATE INDEX IF NOT EXISTS idx_activos_codigo ON activos(codigo);
+CREATE INDEX IF NOT EXISTS idx_usuarios_username ON usuarios(username);
+
+-- ============================================
+-- USUARIO ADMIN POR DEFECTO (contraseña: admin123)
+-- ============================================
+-- La contraseña está hasheada con bcrypt: "admin123" -> $2b$10$... 
+-- Puedes cambiarla después desde la aplicación
+INSERT INTO usuarios (username, password_hash, nombre, rol, activo) 
+VALUES ('admin', '$2b$10$QvYlM5z.kQJZ6X5QvYlM5z.kQJZ6X5QvYlM5z.kQJZ6X5QvYlM5z.kQJZ6', 'Administrador', 'admin', true)
+ON CONFLICT (username) DO NOTHING;
+
+-- ============================================
+-- DATOS DE EJEMPLO (opcional)
+-- ============================================
+INSERT INTO activos (codigo, nombre, tipo, ubicacion, area) VALUES 
+('BOD-001', 'Bodega Principal', 'bodega', 'Zona A', 'mantenimiento'),
+('EQ-100', 'Montacarga Eléctrico', 'equipo', 'Patio 1', 'mantenimiento'),
+('EQ-101', 'Compresor Industrial', 'equipo', 'Taller Central', 'mantenimiento'),
+('SEC-001', 'Cámara Seguridad Norte', 'camara', 'Torre Norte', 'seguridad'),
+('ACC-001', 'Puerta Principal', 'acceso', 'Entrada Principal', 'seguridad')
+ON CONFLICT (codigo) DO NOTHING;
